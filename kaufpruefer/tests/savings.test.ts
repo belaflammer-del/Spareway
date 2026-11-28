@@ -6,7 +6,7 @@ import { OutcomeInputSchema, type OutcomeData } from "@/lib/akte/schemas";
 import { savedFor, summarizeSavings } from "@/lib/akte/savings";
 import { LocalStore } from "@/lib/store/local";
 
-const o = (x: Partial<OutcomeData>): OutcomeData => ({ status: "bought", recommendation: "interesting", decidedAt: "2026-11-01T00:00:00Z", ...x });
+const o = (x: Partial<OutcomeData>): OutcomeData => ({ status: "bought", paidSource: "user", recommendation: "interesting", decidedAt: "2026-11-01T00:00:00Z", ...x });
 
 describe("Gespart-Zähler", () => {
   it("rechnet Ersparnis ab Angebotspreis, nie negativ", () => {

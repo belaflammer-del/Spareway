@@ -4,7 +4,7 @@ import { DeleteAccount } from "@/components/dashboard/delete-account";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/misc";
-import { deleteMyUploadsAction } from "@/lib/account/actions";
+import { deleteMyUploadsAction, withdrawCommunityAction } from "@/lib/account/actions";
 import { requireUser } from "@/lib/auth/session";
 import { env } from "@/lib/config/env";
 import { getStore } from "@/lib/store";
@@ -15,6 +15,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
   const user = await requireUser("/dashboard/settings");
   const sp = await searchParams;
   const uploads = await getStore().listUploadsByOwner(user.id);
+  const communityCount = (await getStore().tCount("community_reports", { eq: { userId: user.id } })) + (await getStore().tCount("ai_feedback", { eq: { userId: user.id } }));
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">Konto & Datenschutz</h1>
@@ -43,6 +44,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
           </Button>
           <form action={deleteMyUploadsAction}>
             <Button variant="outline" size="sm" disabled={uploads.length === 0}>Alle Uploads jetzt löschen ({uploads.length})</Button>
+          </form>
+          <form action={withdrawCommunityAction}>
+            <Button variant="outline" size="sm" disabled={communityCount === 0}>Community-Beiträge widerrufen & löschen ({communityCount})</Button>
           </form>
         </div>
       </Card>

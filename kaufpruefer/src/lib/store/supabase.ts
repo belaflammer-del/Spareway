@@ -245,8 +245,18 @@ export class SupabaseStore implements DataStore {
       this.db.from("watches").select("*").eq("user_id", userId),
       this.db.from("notifications").select("*").eq("user_id", userId),
     ]);
+    const [searches, marks, community, feedback] = await Promise.all([
+      this.db.from("finder_searches").select("*").eq("user_id", userId),
+      this.db.from("finder_marks").select("*").eq("user_id", userId),
+      this.db.from("community_reports").select("*").eq("user_id", userId),
+      this.db.from("ai_feedback").select("*").eq("user_id", userId),
+    ]);
     return {
       user: await this.getUser(userId),
+      suchauftraege: searches.data,
+      merkliste: marks.data,
+      communityBerichte: community.data,
+      kiFeedback: feedback.data,
       analyses: analyses.data,
       walletTransactions: tx.data,
       purchases: purchases.data,

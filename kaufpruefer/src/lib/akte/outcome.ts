@@ -13,6 +13,9 @@ export async function recordOutcome(userId: string, analysisId: string, input: O
   const data: OutcomeData = {
     status: input.status,
     paidEur: input.status === "bought" ? input.paidEur : undefined,
+    extraCostsEur: input.status === "bought" ? input.extraCostsEur : undefined,
+    paidSource: "user",
+    negotiationOpeningEur: ((await getStore().listModules(analysisId, userId, "negotiation")).at(-1)?.data as { strategy?: { openingEur?: number } } | undefined)?.strategy?.openingEur,
     askingEur: akte.analysis.report?.listing.priceEur || undefined,
     recommendation: akte.recommendation.current,
     decidedAt: nowIso(),

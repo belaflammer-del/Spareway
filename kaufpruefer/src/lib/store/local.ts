@@ -237,6 +237,8 @@ export class LocalStore implements DataStore {
       db.notifications = db.notifications.filter((n) => n.userId !== userId);
       db.pushSubs = db.pushSubs.filter((n) => n.userId !== userId);
       db.imageHashes = db.imageHashes.filter((n) => n.userId !== userId);
+      // V5: Suchaufträge, Merkliste, Community-Berichte, KI-Feedback
+      for (const t of ["finder_searches", "finder_seen", "finder_marks", "community_reports", "ai_feedback"]) if (db.tables?.[t]) db.tables[t] = db.tables[t].filter((r) => r.userId !== userId);
       // Zahlungs- und Buchungsdaten: gesetzliche Aufbewahrungspflichten (HGB/AO) –
       // pseudonymisieren statt löschen.
       for (const t of db.tx) if (t.userId === userId) t.userId = "deleted";
@@ -254,6 +256,10 @@ export class LocalStore implements DataStore {
       beobachtungen: db.watches.filter((w) => w.userId === userId),
       benachrichtigungen: db.notifications.filter((n) => n.userId === userId),
       bildHashes: db.imageHashes.filter((h) => h.userId === userId).map(({ bands: _b, ...h }) => h),
+      suchauftraege: (db.tables?.finder_searches ?? []).filter((r) => r.userId === userId),
+      merkliste: (db.tables?.finder_marks ?? []).filter((r) => r.userId === userId),
+      communityBerichte: (db.tables?.community_reports ?? []).filter((r) => r.userId === userId),
+      kiFeedback: (db.tables?.ai_feedback ?? []).filter((r) => r.userId === userId),
     }));
   }
 

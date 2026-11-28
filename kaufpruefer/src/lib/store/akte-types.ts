@@ -9,7 +9,7 @@
  */
 import type { Platform } from "../domain/schemas";
 
-export type ModuleKind = "chat_check" | "inspection" | "costs" | "image_match" | "snapshot" | "outcome";
+export type ModuleKind = "chat_check" | "inspection" | "costs" | "image_match" | "snapshot" | "outcome" | "negotiation";
 
 export interface ModuleRecord<T = unknown> {
   id: string;

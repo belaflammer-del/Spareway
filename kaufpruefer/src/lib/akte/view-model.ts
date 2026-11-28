@@ -1,4 +1,9 @@
 import "server-only";
+import type { CommunityStats } from "../community/aggregate";
+import { DEFECT_OPTIONS } from "../community/schemas";
+import { communityStatsFor } from "../community/service";
+import { lookupKnowledge } from "../knowledge/service";
+import { featureOn } from "../config/features";
 import { providerEnabled } from "../config/providers";
 import { emailConfig, pushConfig } from "../notify/service";
 import { autoWatchPossible } from "../watch/service";
@@ -25,6 +30,8 @@ export interface AkteViewModel {
   imageMatch: ImageMatchData | null;
   snapshots: { version: number; data: SnapshotData }[];
   outcome: OutcomeData | null;
+  negotiationEnabled: boolean;
+  community: { enabled: boolean; defectOptions: string[]; hints: string[]; stats: CommunityStats | null; productName?: string } | null;
   askingEur: number | null;
   watch: Pick<WatchRecord, "mode" | "intervalHours" | "active" | "lastCheckedAt" | "nextCheckAt" | "lastError" | "notify" | "paidUntil" | "periodsPaid"> | null;
   watchPricing: { tokenCost: number; periodDays: number; balance: number };
@@ -53,6 +60,20 @@ export async function toViewModel(akte: Akte): Promise<AkteViewModel> {
     imageMatch: akte.imageMatch?.data ?? null,
     snapshots: akte.snapshots.map((s) => ({ version: s.version, data: s.data })),
     outcome: akte.outcome?.data ?? null,
+    negotiationEnabled: await featureOn("negotiation"),
+    community: (await featureOn("community"))
+      ? await (async () => {
+          const k = await lookupKnowledge(r.listing).catch(() => null);
+          const pid = k && (k.match.productMatch === "exact" || k.match.productMatch === "inferred") ? k.match.productId : undefined;
+          return {
+            enabled: true,
+            defectOptions: DEFECT_OPTIONS[r.listing.category] ?? DEFECT_OPTIONS.other,
+            hints: [...new Set([...r.product.weaknesses.map((w) => w.title), ...r.risks.filter((x) => x.severity !== "info").map((x) => x.title), ...r.product.imageFindings.map((f) => f.title)])].slice(0, 12),
+            stats: pid ? await communityStatsFor(pid) : null,
+            productName: k?.match.productName,
+          };
+        })()
+      : null,
     askingEur: r.listing.priceEur || null,
     watch: akte.watch
       ? { mode: akte.watch.mode, intervalHours: akte.watch.intervalHours, active: akte.watch.active, lastCheckedAt: akte.watch.lastCheckedAt, nextCheckAt: akte.watch.nextCheckAt, lastError: akte.watch.lastError, notify: akte.watch.notify, paidUntil: akte.watch.paidUntil, periodsPaid: akte.watch.periodsPaid }

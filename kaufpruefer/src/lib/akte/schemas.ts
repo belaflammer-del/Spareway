@@ -273,6 +273,8 @@ export const OutcomeInputSchema = z
   .object({
     status: z.enum(["bought", "not_bought"]),
     paidEur: z.number().positive().max(10_000_000).optional(),
+    /** Zusätzliche Kosten rund um den Kauf (Überführung, Reparatur …) – optional */
+    extraCostsEur: z.number().nonnegative().max(10_000_000).optional(),
   })
   .refine((x) => x.status === "not_bought" || x.paidEur != null, { message: "Bitte gib den bezahlten Preis an." });
 export type OutcomeInput = z.infer<typeof OutcomeInputSchema>;
@@ -280,6 +282,11 @@ export type OutcomeInput = z.infer<typeof OutcomeInputSchema>;
 export const OutcomeDataSchema = z.object({
   status: z.enum(["bought", "not_bought"]),
   paidEur: z.number().positive().optional(),
+  extraCostsEur: z.number().nonnegative().optional(),
+  /** Herkunft des Kaufpreises – immer Nutzerangabe, solange nicht anders bestätigt */
+  paidSource: z.literal("user").default("user"),
+  /** Erstangebot aus dem Verhandlungsassistenten (falls genutzt) */
+  negotiationOpeningEur: z.number().optional(),
   /** Angebotspreis laut Anzeige zum Zeitpunkt der Prüfung */
   askingEur: z.number().positive().optional(),
   /** Gesamtempfehlung zum Entscheidungszeitpunkt */

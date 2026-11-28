@@ -235,3 +235,12 @@ export async function mergeProductAction(fd: FormData) {
   invalidateKnowledgeCache();
   revalidatePath(base, "layout");
 }
+
+export async function moderateCommunityAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const { moderateReport } = await import("../community/service");
+  const status = z.enum(["approved", "rejected", "spam"]).parse(fd.get("status"));
+  const trust = z.enum(["low", "normal", "high"]).optional().parse(opt(fd.get("trust")));
+  await moderateReport(String(fd.get("id")), status, admin.email, trust);
+  revalidatePath(base);
+}

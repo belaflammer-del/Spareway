@@ -36,14 +36,16 @@ export function OutcomeCard({ vm }: { vm: AkteViewModel }) {
   const o = vm.outcome;
   const [mode, setMode] = useState<"idle" | "price">("idle");
   const [price, setPrice] = useState(vm.askingEur ? String(Math.round(vm.askingEur)) : "");
+  const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function save(status: "bought" | "not_bought") {
     const paidEur = status === "bought" ? parseEur(price) : undefined;
+    const extraCostsEur = status === "bought" && extra.trim() ? (parseEur(extra) ?? undefined) : undefined;
     if (status === "bought" && !paidEur) return toast.error("Bitte gib den bezahlten Preis ein.");
     setBusy(true);
     try {
-      await postJson(`/api/analyses/${vm.analysisId}/outcome`, { status, paidEur });
+      await postJson(`/api/analyses/${vm.analysisId}/outcome`, { status, paidEur, extraCostsEur });
       haptic("success");
       setMode("idle");
       router.refresh();
@@ -74,6 +76,7 @@ export function OutcomeCard({ vm }: { vm: AkteViewModel }) {
                 <p className="mt-1 text-3xl font-bold tracking-tight text-good">
                   <CountUpEur value={saved} /> gespart
                 </p>
+                <p className="mt-1 text-[11px] text-muted">Differenz zum dokumentierten Angebotspreis · Kaufpreis = deine Angabe</p>
               </div>
             ) : (
               <div className="rounded-xl bg-surface-2 p-4 text-center">
@@ -88,6 +91,12 @@ export function OutcomeCard({ vm }: { vm: AkteViewModel }) {
               <p className="mt-1 font-semibold">Nicht gekauft</p>
               <p className="text-sm text-muted">{o.recommendation === "elevated_risk" ? "Bei erhöhtem Risiko lieber verzichtet – gute Entscheidung." : "Manchmal ist Abwarten der beste Deal."}</p>
             </div>
+          )}
+          {o.status === "bought" && (o.extraCostsEur != null || o.negotiationOpeningEur != null) && (
+            <ul className="space-y-0.5 text-xs text-muted">
+              {o.extraCostsEur != null && <li>Zusatzkosten: {formatEur(o.extraCostsEur)} · Gesamt {formatEur((o.paidEur ?? 0) + o.extraCostsEur)}</li>}
+              {o.negotiationOpeningEur != null && <li>Dein Erstangebot laut Verhandlungsassistent: {formatEur(o.negotiationOpeningEur)}</li>}
+            </ul>
           )}
           <div className="flex items-center justify-between text-sm">
             <Link href="/dashboard" className="text-muted underline-offset-2 hover:underline">Gesamt-Ersparnis ansehen</Link>
@@ -110,7 +119,11 @@ export function OutcomeCard({ vm }: { vm: AkteViewModel }) {
             </div>
             <Button type="submit" disabled={busy}>Speichern</Button>
           </div>
-          {vm.askingEur && <p className="text-xs text-muted">Angebotspreis war {formatEur(vm.askingEur)}. Die Differenz zählt als gespart.</p>}
+          <div className="grid gap-1">
+            <label className="text-xs text-muted" htmlFor="extra">Zusätzliche Kosten (optional, z. B. Überführung, Reparatur)</label>
+            <Input id="extra" inputMode="decimal" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="0" />
+          </div>
+          {vm.askingEur && <p className="text-xs text-muted">Angebotspreis war {formatEur(vm.askingEur)}. Die Differenz zeigen wir als „gespart“ – nach deinen Angaben.</p>}
           <div className="flex justify-between">
             <button type="button" className="text-sm text-muted hover:underline" onClick={() => save("not_bought")} disabled={busy}>Doch nicht gekauft</button>
             <button type="button" aria-label="Abbrechen" className="text-muted" onClick={() => setMode("idle")}>

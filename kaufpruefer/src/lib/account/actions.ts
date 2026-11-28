@@ -36,3 +36,13 @@ export async function deleteMyUploadsAction() {
   redirect("/dashboard/settings?uploads=deleted");
 }
 
+
+/** Widerruf der Community-Zustimmung: alle freiwilligen Kaufberichte und Feedbacks löschen. */
+export async function withdrawCommunityAction() {
+  const user = await getCurrentUser();
+  if (!user) return;
+  const { deleteMyCommunityData } = await import("../community/service");
+  await deleteMyCommunityData(user.id);
+  const { revalidatePath } = await import("next/cache");
+  revalidatePath("/dashboard/settings");
+}

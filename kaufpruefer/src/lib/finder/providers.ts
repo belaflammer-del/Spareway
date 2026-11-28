@@ -92,8 +92,8 @@ export class EbayFinderProvider implements FinderProvider {
     return true;
   }
   async status() {
-    if (!(env.ebay.clientId && env.ebay.clientSecret)) return { available: false, reason: "eBay-API-Zugang nicht eingerichtet (EBAY_CLIENT_ID/EBAY_CLIENT_SECRET)" };
-    if (!(await providerEnabled("ebay_api"))) return { available: false, reason: "Im Admin-Bereich deaktiviert" };
+    if (!(env.ebay.clientId && env.ebay.clientSecret)) return { available: false, reason: "Offizielle eBay-Schnittstelle noch nicht freigeschaltet" };
+    if (!(await providerEnabled("ebay_api"))) return { available: false, reason: "Vorübergehend deaktiviert" };
     return { available: true };
   }
   async search(spec: SearchSpec, page: number) {
@@ -164,7 +164,7 @@ export class LicensedFeedProvider implements FinderProvider {
     return true;
   }
   async status() {
-    return this.cfg.url && this.cfg.key ? { available: true } : { available: false, reason: "Kein lizenzierter Anbieter angebunden (FINDER_FEED_URL/FINDER_FEED_KEY)" };
+    return this.cfg.url && this.cfg.key ? { available: true } : { available: false, reason: "Noch kein lizenzierter Anbieter angebunden" };
   }
   async search(spec: SearchSpec, page: number) {
     const res = await this.f(this.cfg.url!, {

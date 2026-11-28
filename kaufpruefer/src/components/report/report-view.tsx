@@ -370,6 +370,17 @@ export function ReportView({
         </Accordion>
 
         <Accordion id="weak" title="Technische Schwachstellen" icon={Wrench} open={!!open.weak} onToggle={() => toggle("weak")} badge={<MiniBadge text={String(product.weaknesses.length)} tone={product.weaknesses.some((w) => w.severity === "high") ? "warn" : "neutral"} />}>
+          {report.productIdentity && (
+            <div className="mb-3 rounded-xl border border-border p-3 text-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Erkanntes Produkt</p>
+              <p className="mt-0.5 font-medium">{report.productIdentity.label}</p>
+              <p className="mt-0.5 text-xs text-muted">
+                {{ exact: "Eindeutig zugeordnet", inferred: "Aus Baujahr/Bauform abgeleitet", ambiguous: "Nicht eindeutig", none: "Noch nicht in der DEAL-NIVO-Wissensdatenbank" }[report.productIdentity.productMatch]}
+                {report.productIdentity.knowledgeEntries > 0 ? ` · ${report.productIdentity.knowledgeEntries} geprüfte Einträge` : ""}
+              </p>
+              {report.productIdentity.notes.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-muted">{report.productIdentity.notes.map((n) => <li key={n}>· {n}</li>)}</ul>}
+            </div>
+          )}
           {product.weaknesses.length === 0 ? (
             <p className="text-sm text-muted">Für diese Variante liegen keine geprüften Einträge vor. Wir nennen bewusst keine unbelegten Schwachstellen.</p>
           ) : (
@@ -383,6 +394,10 @@ export function ReportView({
                   <p className="mt-1 text-muted">{w.detail}</p>
                   <p className="mt-1 text-xs text-muted">Gilt für: {w.appliesTo}</p>
                   {w.checkAdvice && <p className="mt-1"><span className="font-medium">Prüfen:</span> {w.checkAdvice}</p>}
+                  {w.repairCostHint && <p className="mt-1 text-xs"><span className="font-medium">Kosten:</span> {w.repairCostHint}</p>}
+                  {w.claim.source.url && (
+                    <a href={w.claim.source.url} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 inline-block text-xs text-accent hover:underline">Quelle ansehen ↗</a>
+                  )}
                 </li>
               ))}
             </ul>

@@ -26,6 +26,8 @@ import { postJson } from "@/lib/client/jobs";
 import { RECOMMENDATION_LABELS } from "@/lib/domain/labels";
 import { cn } from "@/lib/utils";
 import { CostsCard } from "./costs-card";
+import { CommunityCard } from "./community-card";
+import { NegotiationCard } from "./negotiation-card";
 import { OutcomeCard } from "./outcome-card";
 import { WatchCard } from "./watch-card";
 
@@ -227,7 +229,11 @@ export function AkteView({ vm }: { vm: AkteViewModel }) {
 
       <WatchCard vm={vm} />
 
+      {vm.negotiationEnabled && <NegotiationCard analysisId={vm.analysisId} />}
+
       <OutcomeCard vm={vm} />
+
+      {vm.community?.enabled && <CommunityCard vm={vm} />}
 
       {/* Bildabgleich */}
       <Card id="s-images" icon={ScanSearch} title="Bildabgleich" badge={vm.imageMatch ? <Badge tone={vm.imageMatch.summary === "none" ? "good" : vm.imageMatch.summary === "possible" ? "info" : "warn"}>{MATCH_LABELS[vm.imageMatch.summary].split(" ")[0]}</Badge> : undefined}>

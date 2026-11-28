@@ -21,7 +21,7 @@ export function SavingsCard({ s }: { s: SavingsSummary }) {
           <PiggyBank className="size-6" />
         </span>
         <div className="min-w-0">
-          <p className="text-sm text-muted">Mit DEAL-NIVO gespart</p>
+          <p className="text-sm text-muted">Gespart gegenüber Angebotspreisen</p>
           {empty ? (
             <p className="mt-1 text-sm">Trag nach einem Kauf im Bericht ein, was du bezahlt hast – hier siehst du dann, wie viel du gespart hast.</p>
           ) : (
@@ -32,7 +32,7 @@ export function SavingsCard({ s }: { s: SavingsSummary }) {
               <p className="mt-1 text-xs text-muted">
                 {s.bought} {s.bought === 1 ? "Kauf" : "Käufe"}
                 {s.avoidedRisky > 0 && ` · ${s.avoidedRisky} riskante${s.avoidedRisky === 1 ? "s Angebot" : " Angebote"} gemieden`}
-                {" · "}gerechnet ab Angebotspreis
+                {" · "}nach deinen Angaben
               </p>
             </>
           )}
