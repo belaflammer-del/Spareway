@@ -60,6 +60,8 @@ export interface PipelineDeps {
   /** DEAL-NIVO-Wissensdatenbank (V5) – ersetzt die statische Liste, falls gesetzt */
   knowledgeLookup?: (listing: Listing) => Promise<{ entries: KnowledgeEntry[]; checks: string[]; info: ProductIdentityInfo }>;
   now?: () => Date;
+  /** Echter Fortschritt je Pipeline-Schritt (für die Analyseanzeige) */
+  onStep?: (s: { step: string; status: "running" | StepLog["status"]; note?: string }) => void;
 }
 
 export interface PipelineInput {
@@ -73,8 +75,24 @@ export interface PipelineInput {
 export const DISCLAIMER =
   "Dieser Bericht ist eine automatisierte Orientierungshilfe auf Basis der verfügbaren Daten. Er ist keine Garantie für Zustand, Echtheit, Seriosität des Verkäufers oder Betrugsfreiheit und ersetzt keine Besichtigung, Probefahrt, Fachprüfung oder Rechtsberatung.";
 
+type ObservedLog = StepLog[] & { __start?: (id: string) => void };
+
+/** Protokoll, das jeden Eintrag zusätzlich als Fortschritt meldet. */
+function observedLog(init: StepLog[], on?: PipelineDeps["onStep"]): ObservedLog {
+  const arr = [...init] as ObservedLog;
+  if (!on) return arr;
+  const push = arr.push.bind(arr);
+  arr.push = (...items: StepLog[]) => {
+    for (const it of items) on({ step: it.step, status: it.status, note: it.note });
+    return push(...items);
+  };
+  arr.__start = (id) => on({ step: id, status: "running" });
+  return arr;
+}
+
 async function step<T>(log: StepLog[], id: string, label: string, fn: () => Promise<T> | T, opts: { optional?: boolean } = {}): Promise<T | undefined> {
   const t0 = Date.now();
+  (log as ObservedLog).__start?.(id);
   try {
     const r = await fn();
     log.push({ step: id, label, status: "ok", durationMs: Date.now() - t0 });
@@ -99,7 +117,7 @@ function dedupeStrings(list: string[], max = 10): string[] {
 }
 
 export async function runAnalysisPipeline(input: PipelineInput, deps: PipelineDeps): Promise<{ report: AnalysisReport; meter: UsageMeter }> {
-  const log: StepLog[] = [...(input.importLog ?? [])];
+  const log: StepLog[] = observedLog(input.importLog ?? [], deps.onStep);
   const meter = new UsageMeter();
   const ai = deps.ai;
   const now = deps.now?.() ?? new Date();

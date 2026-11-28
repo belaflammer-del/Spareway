@@ -1,4 +1,5 @@
 import "server-only";
+import { progressEnd, progressStart, progressStep } from "./progress";
 import { featureOn } from "../config/features";
 import { knowledgeForPipeline, proposeFromAnalysis } from "../knowledge/service";
 import { safeErr } from "../ai/errors";
@@ -145,6 +146,7 @@ export async function startFullAnalysis(userId: string, req: z.infer<typeof Anal
     priceEur: req.listing.priceEur,
   };
   await store.createAnalysis(record);
+  progressStart(id);
 
   try {
     const report = await withTokenReservation(userId, id, pricing.fullCheckCost, async (reservationId) => {
@@ -161,7 +163,7 @@ export async function startFullAnalysis(userId: string, req: z.infer<typeof Anal
             ? { method: req.seller.method, imageRefs: req.seller.imageIds, pastedText: req.seller.pastedText, platformTotalClaimed: req.seller.platformTotalClaimed }
             : undefined,
         },
-        { ai, aiFast, loadImage: (ref) => toDataUrl(ref, [userId]), marketProviders, knowledgeLookup: (await featureOn("knowledge")) ? knowledgeForPipeline : undefined },
+        { ai, aiFast, loadImage: (ref) => toDataUrl(ref, [userId]), marketProviders, knowledgeLookup: (await featureOn("knowledge")) ? knowledgeForPipeline : undefined, onStep: (s) => progressStep(id, s) },
       );
       // Wissenserweiterung: KI-Hinweise als ungeprüfte Vorschläge speichern (blockiert nichts)
       if (await featureOn("knowledgeProposals"))
@@ -181,6 +183,7 @@ export async function startFullAnalysis(userId: string, req: z.infer<typeof Anal
       });
       return report;
     });
+    progressEnd(id, true);
 
     // V4: Bildabgleich (nur Hashes, keine KI, keine Kosten) – Fehler blockieren die Analyse nicht
     if (req.listing.images.some((i) => i.kind === "product_photo")) {
@@ -198,6 +201,7 @@ export async function startFullAnalysis(userId: string, req: z.infer<typeof Anal
     }
     return { id, report };
   } catch (e) {
+    progressEnd(id, false);
     const raw = (e as { code?: string }).code;
     const code = raw === "insufficient_balance" || raw === "invalid_upload" || raw === "ai_budget" ? raw : "pipeline_failed";
     if (code === "ai_budget") await store.countEvent("ai_limit_hit").catch(() => undefined);

@@ -13,15 +13,15 @@ export function SavingsCard({ s }: { s: SavingsSummary }) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className="relative overflow-hidden rounded-2xl border border-good/40 bg-gradient-to-br from-good-soft/50 via-surface to-surface p-5"
+      className="relative overflow-hidden rounded-3xl border border-border bg-surface p-5 sm:p-6"
     >
-      <div aria-hidden className="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-good/15 blur-2xl" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--good)_60%,transparent),transparent)]" />
       <div className="relative flex items-start gap-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-good/20 text-good">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-good/30 text-good">
           <PiggyBank className="size-6" />
         </span>
         <div className="min-w-0">
-          <p className="text-sm text-muted">Gespart gegenüber Angebotspreisen</p>
+          <p className="t-label">Deine dokumentierte Preisersparnis</p>
           {empty ? (
             <p className="mt-1 text-sm">Trag nach einem Kauf im Bericht ein, was du bezahlt hast – hier siehst du dann, wie viel du gespart hast.</p>
           ) : (

@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { uploadVideoWithProgress } from "@/lib/client/video";
 import { haptic } from "@/lib/client/haptics";
 import { ModeSwitch } from "@/components/finder/mode-switch";
-import { AnalysisProgress } from "./analysis-progress";
+import { SignatureScan } from "./signature-scan";
 
 type Mode = "link" | "screenshots" | "text";
 interface Draft {
@@ -103,6 +103,7 @@ export function CheckFlow(props: CheckFlowProps) {
   const [busy, setBusy] = useState<null | "draft" | "quick" | "full" | "upload">(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [listing, setListing] = useState<Listing | null>(null);
+  const [requestId, setRequestId] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<NonNullable<Draft["conflicts"]>>([]);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -243,6 +244,8 @@ export function CheckFlow(props: CheckFlowProps) {
     setError(null);
     if (sellerOn && sellerMethod === "screen_recording" && sellerVideo && sellerVideo.size > props.videoMaxMb * 1024 * 1024)
       return setError(`Das Video ist größer als ${props.videoMaxMb} MB.`);
+    const rid = crypto.randomUUID();
+    setRequestId(rid);
     setBusy("full");
     try {
       let seller: Record<string, unknown> | undefined;
@@ -269,7 +272,7 @@ export function CheckFlow(props: CheckFlowProps) {
       const res = await fetch("/api/analyses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId: crypto.randomUUID(), listing: cleanListing(listing), comparables, seller, acceptBeta }),
+        body: JSON.stringify({ requestId: rid, listing: cleanListing(listing), comparables, seller, acceptBeta }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -282,7 +285,7 @@ export function CheckFlow(props: CheckFlowProps) {
       if (data.reused) toast.success("Dieses Angebot hast du bereits geprüft – kein weiterer Token verbraucht.");
       if (props.compareNext) router.push(`/check?url=${encodeURIComponent(props.compareNext)}&compareWith=${encodeURIComponent(data.id)}`);
       else if (props.compareWith) router.push(`/vergleich?a=${encodeURIComponent(props.compareWith)}&b=${encodeURIComponent(data.id)}`);
-      else router.push(`/analysis/${data.id}`);
+      else router.push(`/analysis/${data.id}?reveal=1`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(null);
@@ -291,7 +294,8 @@ export function CheckFlow(props: CheckFlowProps) {
 
   /* ───────────────────────── Render ───────────────────────── */
 
-  if (busy === "full") return <AnalysisProgress ai={props.aiAvailable} seller={sellerOn} status={videoStatus} />;
+  if (busy === "full" && listing && requestId)
+    return <SignatureScan requestId={requestId} category={listing.category} imageRef={listing.images.find((i) => i.kind === "product_photo")?.ref} status={videoStatus} />;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
@@ -704,12 +708,12 @@ export function CheckFlow(props: CheckFlowProps) {
 function Stepper({ step }: { step: "input" | "review" | "quick" }) {
   const idx = step === "input" ? 0 : 1;
   return (
-    <ol className="mb-8 flex items-center gap-2 text-xs" aria-label="Fortschritt">
+    <ol className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-label="Fortschritt">
       {["Angebot", "Angaben prüfen", "Ergebnis"].map((l, i) => (
         <li key={l} className="flex items-center gap-2">
           <span className={cn("flex size-6 items-center justify-center rounded-full border text-[11px] font-semibold", i <= idx ? "border-foreground bg-foreground text-background" : "border-border text-muted")}>{i + 1}</span>
-          <span className={cn(i <= idx ? "font-medium" : "text-muted")}>{l}</span>
-          {i < 2 && <span className="h-px w-6 bg-border" />}
+          <span className={cn(i <= idx ? "font-medium" : "text-muted", i !== idx && "max-[359px]:sr-only")}>{l}</span>
+          {i < 2 && <span className="h-px w-4 bg-border sm:w-6" />}
         </li>
       ))}
     </ol>

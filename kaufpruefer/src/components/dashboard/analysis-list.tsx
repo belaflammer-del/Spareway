@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, FileText } from "lucide-react";
 import Link from "next/link";
 import { ScoreBox } from "@/components/report/score-ring";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +9,7 @@ import type { AnalysisRecord } from "@/lib/store/types";
 export function AnalysisList({ items }: { items: AnalysisRecord[] }) {
   if (items.length === 0)
     return (
-      <EmptyState model="sneaker" title="Noch keine Analysen" text="Starte deine erste Prüfung – der Schnellcheck ist kostenlos.">
+      <EmptyState icon={FileText} title="Noch keine Kaufberichte" text="Füge einen Inseratslink ein – der Schnellcheck ist kostenlos.">
         <Link href="/check" className="mt-4 inline-block text-sm font-medium text-accent underline-offset-4 hover:underline">Angebot prüfen</Link>
       </EmptyState>
     );

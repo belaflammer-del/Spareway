@@ -1,86 +1,81 @@
 "use client";
 
-import { motion, useInView } from "motion/react";
+import { motion, useInView, useReducedMotion } from "motion/react";
 import { useRef } from "react";
 import { formatEur, PRICE_RATING_LABELS } from "@/lib/domain/labels";
 import type { MarketValuation } from "@/lib/domain/schemas";
-import { cn } from "@/lib/utils";
-
-const SEGMENTS = [
-  { label: "Sehr günstig", cls: "bg-good" },
-  { label: "Günstig", cls: "bg-good/70" },
-  { label: "Fair", cls: "bg-accent" },
-  { label: "Eher teuer", cls: "bg-warn" },
-  { label: "Teuer", cls: "bg-bad" },
-];
 
 /**
- * Preis-Skala: Eine Markierung mit dem Angebotspreis gleitet an die Stelle,
- * an der das Angebot im Vergleich zum Markt liegt. Ohne belastbare
- * Marktdaten bleibt die Skala grau – es wird nichts geschätzt.
+ * Preisbereich: dünne Skala von der unteren bis zur oberen Marktgrenze,
+ * Median als feiner Strich, Angebotspreis als Markierung. Ohne belastbare
+ * Vergleichsdaten wird KEINE Skala gezeichnet.
  */
 export function PriceScale({ market }: { market: MarketValuation }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-40px" });
-  const known = market.status === "ok" && market.deviationPct != null;
-  const dev = known ? Math.max(-30, Math.min(30, market.deviationPct as number)) : 0;
-  // Segmentgrenzen = Bewertungsschwellen (−15 / −5 / +5 / +15 %), stückweise linear
-  const stops: [number, number][] = [[-30, 3], [-15, 20], [-5, 40], [5, 60], [15, 80], [30, 97]];
-  let pos = 50;
-  for (let i = 1; i < stops.length; i++) {
-    const [d0, p0] = stops[i - 1];
-    const [d1, p1] = stops[i];
-    if (dev <= d1) {
-      pos = p0 + ((dev - d0) / (d1 - d0)) * (p1 - p0);
-      break;
-    }
-  }
+  const reduce = useReducedMotion();
+  const ok = market.status === "ok" && market.range && market.offerPriceEur != null;
+
+  if (!ok)
+    return (
+      <div className="rounded-xl border border-dashed border-border-strong px-3 py-3 text-[13px] text-muted">
+        Kein verlässlicher Marktwert – zu wenige vergleichbare Angebote. Wir zeigen bewusst keine geschätzte Preisskala.
+      </div>
+    );
+
+  const { low, median, high } = market.range!;
+  const price = market.offerPriceEur!;
+  // Sichtbereich: etwas Rand um die Marktspanne, Angebotspreis immer sichtbar
+  const span = Math.max(1, high - low);
+  const min = Math.min(low - span * 0.35, price - span * 0.1);
+  const max = Math.max(high + span * 0.35, price + span * 0.1);
+  const at = (v: number) => ((v - min) / (max - min)) * 100;
+  const pos = Math.max(2, Math.min(98, at(price)));
+  const above = price > high;
+  const below = price < low;
+  const tone = market.rating === "well_above" ? "var(--bad)" : market.rating === "rather_expensive" ? "var(--warn)" : "var(--good)";
 
   return (
     <div ref={ref} className="select-none">
-      <div className="relative pt-9">
-        {/* Markierung mit Angebotspreis */}
-        {known && (
-          <motion.div
-            className="absolute top-0 -translate-x-1/2"
-            initial={{ left: "4%", opacity: 0 }}
-            animate={inView ? { left: `${pos}%`, opacity: 1 } : {}}
-            transition={{ type: "spring", stiffness: 70, damping: 12, delay: 0.15 }}
-          >
-            <div className="whitespace-nowrap rounded-lg bg-foreground px-2 py-1 text-xs font-bold text-background tabular">{formatEur(market.offerPriceEur, { compact: true })}</div>
-            <div className="mx-auto h-0 w-0 border-x-[6px] border-t-[7px] border-x-transparent border-t-foreground" />
-          </motion.div>
+      <div className="flex items-baseline justify-between">
+        <p className="text-[15px] font-semibold" style={{ color: tone }}>{PRICE_RATING_LABELS[market.rating]}</p>
+        {market.deviationPct != null && (
+          <p className="tabular text-[13px] text-muted">
+            {market.deviationPct > 0 ? "+" : ""}
+            {market.deviationPct} % zum Median
+          </p>
         )}
-        <div className={cn("flex h-3 gap-1 overflow-hidden rounded-full", !known && "opacity-30 grayscale")}>
-          {SEGMENTS.map((s, i) => (
-            <motion.div
-              key={s.label}
-              className={cn("h-full flex-1", s.cls)}
-              initial={{ scaleX: 0 }}
-              animate={inView ? { scaleX: 1 } : {}}
-              transition={{ duration: 0.4, delay: i * 0.06 }}
-              style={{ originX: 0 }}
-            />
-          ))}
-        </div>
       </div>
-      <div className="mt-1.5 grid grid-cols-5 text-center text-[10px] font-medium uppercase tracking-wide text-muted">
-        {SEGMENTS.map((s) => (
-          <span key={s.label}>{s.label}</span>
-        ))}
+      <div className="relative mt-7 h-6">
+        {/* Grundlinie + Marktspanne */}
+        <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border-strong" />
+        <motion.div
+          className="absolute top-1/2 h-[3px] -translate-y-1/2 rounded-full bg-[linear-gradient(90deg,var(--good),var(--accent)_50%,var(--warn))] opacity-80"
+          style={{ left: `${at(low)}%`, width: `${at(high) - at(low)}%`, originX: 0 }}
+          initial={reduce ? false : { scaleX: 0 }}
+          animate={inView ? { scaleX: 1 } : {}}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+        />
+        <div className="absolute top-1/2 h-3 w-px -translate-y-1/2 bg-foreground/60" style={{ left: `${at(median)}%` }} aria-hidden />
+        {/* Angebotspreis */}
+        <motion.div
+          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+          initial={reduce ? false : { left: `${at(median)}%`, opacity: 0 }}
+          animate={inView ? { left: `${pos}%`, opacity: 1 } : {}}
+          transition={{ type: "spring", stiffness: 90, damping: 16, delay: 0.2 }}
+        >
+          <div className="absolute bottom-[calc(100%+6px)] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-border-strong bg-surface px-1.5 py-0.5 text-[11.5px] font-semibold tabular">{formatEur(price, { compact: true })}</div>
+          <span className="block size-3 rounded-full border-2 border-background" style={{ background: tone }} />
+        </motion.div>
       </div>
-      <p className="mt-2 text-center text-sm">
-        {known ? (
-          <>
-            <span className="font-semibold">{PRICE_RATING_LABELS[market.rating]}</span>
-            <span className="text-muted">
-              {" "}· {market.deviationPct! > 0 ? "+" : ""}
-              {market.deviationPct} % zum Markt{market.range ? ` (Ø ${formatEur(market.range.median)})` : ""}
-            </span>
-          </>
-        ) : (
-          <span className="text-muted">Kein verlässlicher Marktwert – zu wenige Vergleichsdaten</span>
-        )}
+      <div className="mt-2 grid grid-cols-3 text-[11px] text-subtle">
+        <span className="tabular">{formatEur(low, { compact: true })}<br />untere Grenze</span>
+        <span className="tabular text-center">{formatEur(median, { compact: true })}<br />Median</span>
+        <span className="tabular text-right">{formatEur(high, { compact: true })}<br />obere Grenze</span>
+      </div>
+      <p className="mt-2.5 text-[11.5px] text-subtle">
+        Günstig — Fair — Teuer · Basis: {market.comparables.used} vergleichbare Angebote{above ? " · Angebot über der Spanne" : below ? " · Angebot unter der Spanne" : ""}
+        {market.comparables.sources.length ? ` · ${market.comparables.sources.slice(0, 2).join(", ")}` : ""}
       </p>
     </div>
   );

@@ -43,10 +43,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/dashboa
             <a href="/api/account/export">Daten exportieren (JSON)</a>
           </Button>
           <form action={deleteMyUploadsAction}>
-            <Button variant="outline" size="sm" disabled={uploads.length === 0}>Alle Uploads jetzt löschen ({uploads.length})</Button>
+            <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal py-1.5 text-left" disabled={uploads.length === 0}>Alle Uploads jetzt löschen ({uploads.length})</Button>
           </form>
           <form action={withdrawCommunityAction}>
-            <Button variant="outline" size="sm" disabled={communityCount === 0}>Community-Beiträge widerrufen & löschen ({communityCount})</Button>
+            <Button variant="outline" size="sm" className="h-auto min-h-9 whitespace-normal py-1.5 text-left" disabled={communityCount === 0}>Community-Beiträge widerrufen & löschen ({communityCount})</Button>
           </form>
         </div>
       </Card>

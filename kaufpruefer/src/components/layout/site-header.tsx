@@ -1,49 +1,42 @@
+import { Bell } from "lucide-react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
+import { DesktopNav } from "./desktop-nav";
 import { Logo } from "./logo";
-import { ThemeToggle } from "./theme-toggle";
 import { MobileNav } from "./mobile-nav";
+import { ThemeToggle } from "./theme-toggle";
 
-const NAV = [
-  { href: "/demo", label: "Beispielanalysen" },
-  { href: "/check", label: "Angebot prüfen" },
-  { href: "/finder", label: "Deal Finder" },
-  { href: "/button", label: "→ DEAL-NIVO-Button" },
-  { href: "/vergleich", label: "Vergleichen" },
-  { href: "/preise", label: "Preise" },
-];
-
+/** Kompakter App-Header (Safe Area berücksichtigt). */
 export async function SiteHeader() {
   const user = await getCurrentUser();
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl supports-[backdrop-filter]:bg-background/65">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
+    <header className="glass sticky top-0 z-40 border-b border-border/60 pt-[env(safe-area-inset-top)]">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:h-16">
         <Logo />
-        <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Hauptnavigation">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="rounded-lg px-3 py-2 text-sm text-muted transition hover:bg-surface-2 hover:text-foreground">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-1.5">
+        <DesktopNav />
+        <div className="ml-auto flex items-center gap-0.5">
           <ThemeToggle />
+          {user && (
+            <Link href="/dashboard#benachrichtigungen" aria-label="Benachrichtigungen" className="inline-flex size-10 items-center justify-center rounded-full text-muted transition hover:bg-surface-2 hover:text-foreground">
+              <Bell className="size-[18px]" />
+            </Link>
+          )}
           {user ? (
-            <Button asChild size="sm" variant="outline" className="hidden sm:inline-flex">
-              <Link href="/dashboard">Dashboard</Link>
+            <Button asChild size="sm" variant="outline" className="ml-1.5 hidden lg:inline-flex">
+              <Link href="/dashboard">Konto</Link>
             </Button>
           ) : (
-            <>
-              <Button asChild size="sm" variant="ghost" className="hidden sm:inline-flex">
+            <div className="ml-1.5 hidden items-center gap-1.5 lg:flex">
+              <Button asChild size="sm" variant="ghost">
                 <Link href="/login">Anmelden</Link>
               </Button>
-              <Button asChild size="sm" className="hidden sm:inline-flex">
+              <Button asChild size="sm">
                 <Link href="/register">Kostenlos starten</Link>
               </Button>
-            </>
+            </div>
           )}
-          <MobileNav items={NAV} loggedIn={!!user} isAdmin={!!user?.isAdmin} email={user?.email} />
+          <MobileNav loggedIn={!!user} isAdmin={!!user?.isAdmin} email={user?.email} />
         </div>
       </div>
     </header>

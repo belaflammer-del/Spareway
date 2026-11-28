@@ -12,8 +12,9 @@ import { getStore } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Prüfbericht", robots: { index: false } };
 
-export default async function AnalysisPage({ params }: PageProps<"/analysis/[id]">) {
+export default async function AnalysisPage({ params, searchParams }: PageProps<"/analysis/[id]">) {
   const { id } = await params;
+  const reveal = (await searchParams).reveal === "1";
   const user = await requireUser(`/analysis/${id}`);
   const a = await getStore().getAnalysis(id, user.id);
   if (!a) notFound();
@@ -41,6 +42,7 @@ export default async function AnalysisPage({ params }: PageProps<"/analysis/[id]
       assistant={{ initial: a.chat ?? [], limit: cfg.limits?.chatQuestionsPerAnalysis ?? 5, aiAvailable: aiOn }}
       previous={prev ? { id: prev.id, createdAt: prev.createdAt, priceEur: prev.priceEur ?? prev.report?.listing.priceEur } : undefined}
       akte={vm ? <AkteView vm={vm} /> : undefined}
+      reveal={reveal}
     />
   );
 }

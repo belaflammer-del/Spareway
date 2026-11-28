@@ -2,16 +2,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-export const badgeVariants = cva("inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium [&_svg]:size-3", {
+/** Kompakte Status-Plakette: zarter Ton + feine Kontur, Text bleibt lesbar. */
+export const badgeVariants = cva("inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium leading-4 [&_svg]:size-3", {
   variants: {
     tone: {
-      neutral: "bg-surface-2 text-muted border border-border",
-      good: "bg-good-soft text-good",
-      warn: "bg-warn-soft text-[color-mix(in_oklch,var(--warn)_70%,var(--foreground))]",
-      bad: "bg-bad-soft text-bad",
-      info: "bg-info-soft text-info",
-      accent: "bg-accent-soft text-accent",
-      demo: "bg-demo-soft text-demo",
+      neutral: "border-border-strong bg-surface-2 text-muted",
+      good: "border-good/25 bg-good-soft text-good",
+      warn: "border-warn/25 bg-warn-soft text-warn",
+      risk: "border-risk/25 bg-risk-soft text-risk",
+      bad: "border-bad/25 bg-bad-soft text-bad",
+      info: "border-info/25 bg-info-soft text-info",
+      accent: "border-accent/30 bg-accent-soft text-accent",
+      demo: "border-demo/25 bg-demo-soft text-demo",
     },
   },
   defaultVariants: { tone: "neutral" },

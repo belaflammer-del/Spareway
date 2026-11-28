@@ -36,9 +36,10 @@ import { cn } from "@/lib/utils";
 import { CopyBlock, EvidenceBadge, EvidenceImage, SeverityBadge, SourceBadge } from "./parts";
 import { ComparablesTable } from "./comparables-table";
 import { PriceScale } from "./price-scale";
+import { ShareResult } from "@/components/share/share-result";
 import { ReportAssistant } from "./report-assistant";
 import { SellerAddon } from "./seller-addon";
-import { ScoreBox, scoreTone, toTen } from "./score-ring";
+import { DealScore, scoreTone, toTen } from "./score-ring";
 import dynamic from "next/dynamic";
 import { modelForListing } from "@/components/home/model-choice";
 
@@ -53,11 +54,11 @@ function firstSentence(s: string): string {
   return (m ? m[0] : clean).trim();
 }
 
-const TONE_DOT = { good: "bg-good", warn: "bg-warn", bad: "bg-bad", neutral: "bg-border" } as const;
+const TONE_DOT = { good: "bg-good", warn: "bg-warn", risk: "bg-risk", bad: "bg-bad", neutral: "bg-subtle" } as const;
 
 function Tile({ title, icon: Icon, value, sub, tone, onClick }: { title: string; icon: typeof Banknote; value: string; sub?: string; tone: keyof typeof TONE_DOT; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="group flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-3.5 text-left transition active:scale-[0.98] hover:border-accent/50">
+    <button onClick={onClick} className="group flex min-w-0 flex-col rounded-2xl border border-border bg-surface p-3.5 text-left transition duration-200 active:scale-[0.98] hover:border-border-strong hover:bg-surface-2/60">
       <span className="flex items-center justify-between gap-2 text-xs text-muted">
         <span className="flex items-center gap-1.5">
           <Icon className="size-3.5" /> {title}
@@ -74,10 +75,10 @@ function Accordion({ id, title, icon: Icon, open, onToggle, badge, children }: {
   return (
     <section id={`s-${id}`} className="scroll-mt-20 overflow-hidden rounded-2xl border border-border bg-surface">
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-border-strong text-muted">
           <Icon className="size-4" />
         </span>
-        <span className="flex-1 font-semibold">{title}</span>
+        <span className="flex-1 text-[15px] font-medium tracking-tight">{title}</span>
         {badge}
         <ChevronDown className={cn("size-4 text-muted transition-transform", open && "rotate-180")} />
       </button>
@@ -97,7 +98,7 @@ function MiniScore({ label, sub }: { label: string; sub: SubScore }) {
   return (
     <div className="flex items-center justify-between rounded-xl bg-surface-2/70 px-3 py-2 text-sm">
       <span className="text-muted">{label}</span>
-      <span className={cn("tabular rounded-md px-2 py-0.5 font-semibold", tone === "good" && "bg-good text-white", tone === "warn" && "bg-warn text-[oklch(0.18_0.03_60)]", tone === "bad" && "bg-bad text-white", tone === "neutral" && "text-muted")}>
+      <span className={cn("tabular rounded-md border px-2 py-0.5 font-semibold", tone === "good" && "border-good/25 bg-good-soft text-good", tone === "warn" && "border-warn/25 bg-warn-soft text-warn", tone === "risk" && "border-risk/25 bg-risk-soft text-risk", tone === "bad" && "border-bad/25 bg-bad-soft text-bad", tone === "neutral" && "border-transparent text-muted")}>
         {toTen(sub.score)}
       </span>
     </div>
@@ -112,6 +113,7 @@ export function ReportView({
   assistant,
   previous,
   akte,
+  reveal = false,
 }: {
   report: AnalysisReport;
   imageBase?: string;
@@ -121,6 +123,8 @@ export function ReportView({
   previous?: { id: string; createdAt: string; priceEur?: number };
   /** V4: Kaufakte (Chat, Besichtigung, Kosten, Preisverlauf, Bilder) */
   akte?: React.ReactNode;
+  /** Ergebnis-Animation direkt nach einer frischen Analyse */
+  reveal?: boolean;
 }) {
   const { listing, market, product, score, seller } = report;
   const img = (ref?: string) => (!ref ? undefined : ref.startsWith("/") ? ref : `${imageBase ?? "/api/uploads/"}${ref}`);
@@ -165,8 +169,8 @@ export function ReportView({
   const visibleFindings = product.imageFindings.filter((f) => f.evidenceLevel === "visible" && f.severity !== "info");
 
   // Kacheln
-  const priceTone = market.rating === "insufficient_data" ? "neutral" : market.rating === "well_above" ? "bad" : market.rating === "rather_expensive" ? "warn" : "good";
-  const riskTone = report.risks.some((r) => r.severity === "high") ? "bad" : seriousRisks.length ? "warn" : "good";
+  const priceTone: keyof typeof TONE_DOT = market.rating === "insufficient_data" ? "neutral" : market.rating === "well_above" ? "bad" : market.rating === "rather_expensive" ? "warn" : "good";
+  const riskTone: keyof typeof TONE_DOT = report.risks.some((r) => r.severity === "high") ? "bad" : seriousRisks.length ? "warn" : "good";
 
   // „Worauf achten“ – maximal 3 Punkte, wichtigstes zuerst
   const watch: string[] = [];
@@ -192,40 +196,71 @@ export function ReportView({
       )}
 
       {/* Urteil */}
-      <div className="overflow-hidden rounded-3xl border border-border bg-surface shadow-card">
-        {heroModel && <ModelViewer model={heroModel} className="h-44 bg-gradient-to-b from-surface-2/70 to-surface sm:h-56" />}
+      <section className="overflow-hidden rounded-3xl border border-border bg-surface">
+        {heroModel && <ModelViewer model={heroModel} className="h-48 bg-[radial-gradient(60%_70%_at_50%_45%,var(--surface-2),var(--surface))] sm:h-60" />}
         {!heroModel && heroImg && (
-          <div className="relative h-40 bg-surface-2 sm:h-52">
+          <div className="relative h-52 bg-surface-2 sm:h-64">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={heroImg} alt="" className="size-full object-cover" />
-            <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />
+            <img src={heroImg} alt={`Inseratsfoto: ${title}`} className="size-full object-cover" onError={(e) => (e.currentTarget.parentElement!.style.display = "none")} />
+            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface to-transparent" />
+            {listing.images.filter((i) => i.kind === "product_photo").length > 1 && (
+              <span className="absolute right-3 top-3 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur">
+                {listing.images.filter((i) => i.kind === "product_photo").length} Fotos
+              </span>
+            )}
           </div>
         )}
-        <div className="p-4 sm:p-5">
-        <div className="flex items-start gap-4">
-          <ScoreBox score={score.overall} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-muted">
-              {PLATFORM_LABELS[listing.platform]} · {CATEGORY_LABELS[listing.category]}
+        <div className="p-4 sm:p-6">
+          <p className="t-label">
+            {PLATFORM_LABELS[listing.platform]} · {CATEGORY_LABELS[listing.category]}
+            {!report.isDemo && <> · Stand {new Date(market.collectedAt).toLocaleDateString("de-DE")}</>}
+          </p>
+          <h1 className="mt-1.5 line-clamp-2 text-[21px] font-semibold leading-tight tracking-tight sm:text-2xl">{title}</h1>
+          {(listing.variant || listing.year || listing.mileageKm || listing.storageGb) && (
+            <p className="mt-1 text-[13px] text-muted">
+              {[listing.variant, listing.year && `Bj. ${listing.year}`, listing.mileageKm != null && `${formatNumber(listing.mileageKm)} km`, listing.storageGb && `${listing.storageGb} GB`].filter(Boolean).join(" · ")}
             </p>
-            <h1 className="mt-1 line-clamp-2 text-lg font-semibold leading-snug tracking-tight sm:text-xl">{title}</h1>
-            <p className="tabular mt-1 text-xl font-bold">{formatEur(listing.priceEur)}</p>
-            <Badge
-              tone={score.recommendation === "interesting" ? "good" : score.recommendation === "elevated_risk" ? "bad" : score.recommendation === "missing_info" ? "neutral" : "accent"}
-              className="mt-2"
-            >
-              {RECOMMENDATION_LABELS[score.recommendation]}
-            </Badge>
+          )}
+          <div className="mt-4 flex items-center gap-5">
+            <DealScore score={score.overall} reveal={reveal} size={132} />
+            <div className="min-w-0 flex-1">
+              <p className="t-label">Angebotspreis</p>
+              <p className="tabular mt-0.5 text-[28px] font-semibold leading-none tracking-[-0.03em]">{formatEur(listing.priceEur)}</p>
+              <motion.div initial={reveal ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.3 }}>
+                <Badge
+                  tone={score.recommendation === "interesting" ? "good" : score.recommendation === "elevated_risk" ? "risk" : score.recommendation === "missing_info" ? "neutral" : "warn"}
+                  className="mt-2.5"
+                >
+                  {RECOMMENDATION_LABELS[score.recommendation]}
+                </Badge>
+              </motion.div>
+            </div>
           </div>
+          {/* Drei getrennte Kennzahlen: Preis, Risiko, Datenqualität */}
+          <div className="mt-5 grid grid-cols-3 divide-x divide-border overflow-hidden rounded-2xl border border-border">
+            {[
+              { k: "Preis", v: market.rating === "insufficient_data" ? "Keine Marktdaten" : PRICE_RATING_LABELS[market.rating], tone: priceTone },
+              { k: "Risiko", v: report.risks.some((r) => r.severity === "high") ? "Erhöht" : seriousRisks.length ? "Prüfen" : "Unauffällig", tone: riskTone },
+              { k: "Datenqualität", v: { high: "Gut", medium: "Mittel", low: "Gering", insufficient: "Unzureichend" }[report.dataQuality.level], tone: (report.dataQuality.level === "high" ? "good" : report.dataQuality.level === "medium" ? "warn" : "risk") as keyof typeof TONE_DOT },
+            ].map((m, k) => (
+              <motion.div key={m.k} initial={reveal ? { opacity: 0, y: 8 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65 + k * 0.08, duration: 0.3 }} className="min-w-0 bg-surface px-3 py-2.5">
+                <p className="flex items-center gap-1.5 text-[11px] text-subtle">
+                  <span className={cn("size-1.5 rounded-full", TONE_DOT[m.tone])} aria-hidden /> {m.k}
+                </p>
+                <p className="mt-0.5 truncate text-[13.5px] font-medium">{m.v}</p>
+              </motion.div>
+            ))}
+          </div>
+          <motion.p initial={reveal ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ delay: 0.9, duration: 0.35 }} className="mt-4 text-[15px] leading-relaxed text-foreground/90">
+            {firstSentence(report.summary)}
+          </motion.p>
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="t-label mb-2">Preisbereich</p>
+            <PriceScale market={market} />
+          </div>
+          {report.mode === "rules_only" && <p className="mt-3 text-xs text-subtle">Ohne KI-Bildanalyse erstellt.</p>}
         </div>
-        <p className="mt-4 text-[15px] leading-relaxed">{firstSentence(report.summary)}</p>
-        <div className="mt-5 rounded-2xl bg-surface-2/60 p-3.5">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Preis-Check</p>
-          <PriceScale market={market} />
-        </div>
-        {report.mode === "rules_only" && <p className="mt-2 text-xs text-muted">Ohne KI-Bildanalyse erstellt.</p>}
-        </div>
-      </div>
+      </section>
 
       {/* Auf einen Blick */}
       <h2 className="mb-2.5 mt-6 text-sm font-semibold text-muted">Auf einen Blick</h2>
@@ -300,6 +335,7 @@ export function ReportView({
         <Button className="flex-1" onClick={() => jump("messages")}>
           <MessageSquareText /> Nachricht an Verkäufer
         </Button>
+        <ShareResult analysisId={analysisId} demoSlug={report.isDemo ? report.id.replace(/^demo_/, "") : undefined} hasPhoto={listing.images.some((i) => i.kind === "product_photo") && !report.isDemo} />
         {pdfUrl && (
           <Button asChild variant="outline" size="icon" className="size-11">
             <a href={pdfUrl} target="_blank" rel="noopener" aria-label="PDF-Bericht">

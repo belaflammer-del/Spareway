@@ -23,8 +23,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbfaf9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f0f0e" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f6f3" },
+    { media: "(prefers-color-scheme: dark)", color: "#08090b" },
   ],
 };
 
@@ -37,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             Zum Inhalt springen
           </a>
           <SiteHeader />
-          <main id="main" className="pb-24 md:pb-0">{children}</main>
+          <main id="main" className="pb-nav">{children}</main>
           <SiteFooter />
           <BottomNav />
           <ServiceWorker />

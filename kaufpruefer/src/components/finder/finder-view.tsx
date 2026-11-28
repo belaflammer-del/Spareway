@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, BookmarkPlus, Bookmark, EyeOff, ExternalLink, GitCompareArrows, Search, ShieldAlert, Sparkles, X } from "lucide-react";
+import { Bell, BookmarkPlus, Bookmark, EyeOff, ExternalLink, GitCompareArrows, Search, ShieldAlert, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -32,6 +33,27 @@ async function api<T>(url: string, body?: unknown, method = body ? "POST" : "GET
 
 const eur = (n?: number) => (n == null ? "Preis auf Anfrage" : n.toLocaleString("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }));
 const numOrU = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(/\./g, "").replace(",", ".")));
+
+/** Aktive Filter als entfernbare Chips. */
+function specChips(s: SearchSpec): { key: keyof SearchSpec; label: string }[] {
+  const out: { key: keyof SearchSpec; label: string }[] = [];
+  const cat = CATS.find(([k]) => k === s.category)?.[1];
+  if (cat) out.push({ key: "category", label: cat });
+  if (s.brand || s.model) out.push({ key: "model", label: [s.brand, s.model].filter(Boolean).join(" ") });
+  if (s.variant) out.push({ key: "variant", label: s.variant });
+  if (s.priceMaxEur != null) out.push({ key: "priceMaxEur", label: `bis ${eur(s.priceMaxEur)}` });
+  if (s.priceMinEur != null) out.push({ key: "priceMinEur", label: `ab ${eur(s.priceMinEur)}` });
+  if (s.yearMin != null) out.push({ key: "yearMin", label: `ab Bj. ${s.yearMin}` });
+  if (s.mileageMaxKm != null) out.push({ key: "mileageMaxKm", label: `bis ${s.mileageMaxKm.toLocaleString("de-DE")} km` });
+  if (s.transmission) out.push({ key: "transmission", label: s.transmission === "automatic" ? "Automatik" : "Schaltgetriebe" });
+  if (s.storageMinGb != null) out.push({ key: "storageMinGb", label: `ab ${s.storageMinGb} GB` });
+  if (s.size) out.push({ key: "size", label: `Größe ${s.size}` });
+  if (s.color) out.push({ key: "color", label: s.color });
+  if (s.condition !== "any") out.push({ key: "condition", label: s.condition === "new" ? "neu" : "gebraucht" });
+  if (s.postalCode) out.push({ key: "postalCode", label: `PLZ ${s.postalCode}${s.radiusKm ? ` + ${s.radiusKm} km` : ""}` });
+  for (const x of s.exclude) out.push({ key: "exclude", label: `ohne ${x}` });
+  return out;
+}
 
 function SpecEditor({ spec, onChange }: { spec: SearchSpec; onChange: (s: SearchSpec) => void }) {
   const set = <K extends keyof SearchSpec>(k: K, v: SearchSpec[K]) => onChange({ ...spec, [k]: v });
@@ -195,6 +217,7 @@ export function FinderView({ fullCheckCost, initialSearchId }: { fullCheckCost: 
   const [searches, setSearches] = useState<(SavedSearch & { autoRun: boolean })[]>([]);
   const [saveName, setSaveName] = useState("");
   const [tab, setTab] = useState<"search" | "saved" | "list">("search");
+  const [editing, setEditing] = useState(false);
   const [savedOffers, setSavedOffers] = useState<{ offer: ScoredOffer; offerKey: string }[]>([]);
 
   const loadSearches = () => api<{ items: (SavedSearch & { autoRun: boolean })[] }>("/api/finder/searches").then((j) => setSearches(j.items)).catch(() => undefined);
@@ -280,25 +303,60 @@ export function FinderView({ fullCheckCost, initialSearchId }: { fullCheckCost: 
 
       {tab === "search" && (
         <>
-          <Card className="p-4">
-            <Label htmlFor="q">Was suchst du?</Label>
-            <Textarea id="q" rows={3} className="mt-2" value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLES[0]} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) understand(); }} />
-            <div className="mt-2 flex flex-wrap gap-1.5">
+          <div>
+            <label htmlFor="q" className="t-section">Was möchtest du kaufen?</label>
+            <div className="mt-3 rounded-[20px] border border-border-strong bg-surface p-1.5 transition-[border-color,box-shadow] duration-200 focus-within:border-accent/70 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_12%,transparent)]">
+              <Textarea id="q" rows={2} className="min-h-0 resize-none border-0 bg-transparent px-3 py-2.5 text-[16px] shadow-none focus:ring-0" value={text} onChange={(e) => setText(e.target.value)} placeholder="z. B. BMW 330d Touring bis 20.000 €, maximal 150.000 km" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); understand(); } }} />
+              <div className="flex items-center justify-between gap-2 px-1.5 pb-0.5">
+                <Button variant="ghost" size="sm" onClick={() => understand(true)} disabled={busy != null || text.trim().length < 2} title="KI ergänzt nur fehlende Angaben"><Sparkles /> Genauer mit KI</Button>
+                <Button size="sm" className="rounded-[12px] px-4" onClick={() => understand(false)} loading={busy === "parse"} disabled={busy != null || text.trim().length < 2}><Search /> Suchen</Button>
+              </div>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
               {EXAMPLES.map((ex) => (
-                <button key={ex} type="button" onClick={() => setText(ex)} className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-foreground">{ex.split(",")[0]}</button>
+                <button key={ex} type="button" onClick={() => setText(ex)} className="rounded-full border border-border px-2.5 py-1 text-[12px] text-muted transition hover:border-border-strong hover:text-foreground">{ex.split(",")[0]}</button>
               ))}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button onClick={() => understand(false)} disabled={busy != null || text.trim().length < 2}>{busy === "parse" ? <Spinner /> : <Search />} Suche verstehen</Button>
-              <Button variant="ghost" onClick={() => understand(true)} disabled={busy != null || text.trim().length < 2}><Sparkles /> Mit KI genauer</Button>
-            </div>
-          </Card>
+          </div>
 
           {spec && (
             <Card className="p-4">
-              <p className="text-sm font-semibold">Erkannte Suchparameter</p>
-              {recognized.length > 0 && <p className="mt-1 text-xs text-muted">{recognized.join(" · ")}</p>}
-              <div className="mt-3"><SpecEditor spec={spec} onChange={setSpec} /></div>
+              <div className="flex items-center justify-between gap-2">
+                <p className="t-label">Erkannte Filter</p>
+                <button type="button" onClick={() => setEditing(true)} className="flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-foreground"><SlidersHorizontal className="size-3.5" /> Bearbeiten</button>
+              </div>
+              <ul className="mt-2.5 flex flex-wrap gap-1.5">
+                {specChips(spec).map((c, k) => (
+                  <li key={`${c.key}-${k}`} className="flex items-center gap-1 rounded-full border border-border-strong bg-surface-2 py-1 pl-3 pr-1 text-[13px]">
+                    {c.label}
+                    {c.key !== "category" && (
+                      <button
+                        type="button"
+                        aria-label={`Filter ${c.label} entfernen`}
+                        onClick={() =>
+                          setSpec((s) => {
+                            if (!s) return s;
+                            if (c.key === "exclude") return { ...s, exclude: s.exclude.filter((x) => `ohne ${x}` !== c.label) };
+                            if (c.key === "model") return { ...s, brand: undefined, model: undefined };
+                            if (c.key === "condition") return { ...s, condition: "any" };
+                            return { ...s, [c.key]: undefined };
+                          })
+                        }
+                        className="flex size-5 items-center justify-center rounded-full text-subtle transition hover:bg-surface-3 hover:text-foreground"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+                <li>
+                  <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-dashed border-border-strong px-3 py-1 text-[13px] text-muted hover:text-foreground">+ Filter</button>
+                </li>
+              </ul>
+              <BottomSheet open={editing} onClose={() => setEditing(false)} title="Filter bearbeiten">
+                <SpecEditor spec={spec} onChange={setSpec} />
+                <Button className="mt-5 w-full" onClick={() => setEditing(false)}>Übernehmen</Button>
+              </BottomSheet>
               <p className="mt-4 text-sm font-semibold">Was ist dir wichtig?</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {PRIORITIES.map((p) => {

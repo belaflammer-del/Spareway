@@ -183,13 +183,21 @@ export function NegotiationCard({ analysisId }: { analysisId: string }) {
         </div>
         <AnimatePresence mode="wait">
           {draft && (
-            <motion.div key={draft.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-3 rounded-xl border border-border bg-surface-2/50 p-3">
-              <p className="whitespace-pre-wrap text-sm">{draft.text}</p>
-              <p className="mt-2 text-[11px] text-muted">{draft.basis === "ai" ? "KI-formuliert, geprüft auf belegte Inhalte" : "Vorlage"} · {STYLE_LABELS[draft.style]}</p>
+            <motion.div key={draft.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-3 rounded-2xl border border-border-strong bg-surface p-4">
+              <p className="t-label mb-2">Entwurf · nicht gesendet</p>
+              <p className="whitespace-pre-wrap text-[14.5px] leading-relaxed">{draft.text}</p>
+              <p className="mt-2 text-[11px] text-subtle">{draft.basis === "ai" ? "KI-formuliert, geprüft auf belegte Inhalte" : "Vorlage"} · {STYLE_LABELS[draft.style]}</p>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {([["short", "Kürzer"], ["friendly", "Freundlicher"], ["direct", "Direkter"]] as const).filter(([k]) => k !== draft.style).map(([k, l]) => (
+                  <button key={k} type="button" disabled={busy != null} onClick={() => call("style", `${base}/draft`, { style: k })} className="rounded-full border border-border px-2.5 py-1 text-[12px] text-muted transition hover:border-border-strong hover:text-foreground disabled:opacity-50">
+                    {l} formulieren
+                  </button>
+                ))}
+              </div>
               <div className="mt-2 flex flex-wrap gap-2">
                 <CopyBtn text={draft.text} />
                 <Button size="sm" variant="ghost" onClick={() => call("sent", `${base}/message`, { text: draft.text, draftId: draft.id })} disabled={busy != null}><Check /> Habe ich gesendet</Button>
-                <Button size="sm" variant="ghost" onClick={() => call("draft", `${base}/draft`, { style })} disabled={busy != null}><Wand2 /> Neuer Entwurf</Button>
+                <Button size="sm" variant="ghost" onClick={() => call("draft", `${base}/draft`, { style })} disabled={busy != null}><Wand2 /> Neue Variante</Button>
                 {st.aiAvailable && <Button size="sm" variant="ghost" onClick={() => call("ai", `${base}/draft`, { style, useAi: true })} disabled={busy != null}>{busy === "ai" ? <Spinner /> : <Sparkles />} Natürlicher formulieren</Button>}
               </div>
             </motion.div>
@@ -204,11 +212,12 @@ export function NegotiationCard({ analysisId }: { analysisId: string }) {
           <p className="mb-2 text-sm font-semibold">Verlauf</p>
           <ul className="space-y-2">
             {d.messages.map((m) => (
-              <li key={m.id} className={cn("rounded-xl p-3 text-sm", m.role === "me" ? "ml-8 bg-accent-soft/40" : "mr-8 bg-surface-2")}>
+              <li key={m.id} className={cn("rounded-2xl p-3 text-sm", m.role === "me" ? "ml-8 rounded-br-md border border-accent/25 bg-accent-soft/50" : "mr-8 rounded-bl-md border border-border bg-surface-2")}>
                 <p className="text-[11px] text-muted">{m.role === "me" ? "Du" : "Verkäufer"} · {new Date(m.at).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}{m.source === "screenshot" ? " · aus Screenshot" : ""}</p>
                 <p className="mt-0.5 whitespace-pre-wrap">{m.text}</p>
                 {m.analysis && (
-                  <div className="mt-2 space-y-1 border-t border-border pt-2 text-xs">
+                  <div className="mt-2.5 space-y-1 rounded-xl border-l-2 border-accent bg-surface px-3 py-2 text-xs">
+                    <p className="t-label !text-[10px]">DEAL-NIVO Einschätzung · keine Nachricht</p>
                     <p className="flex flex-wrap items-center gap-1.5">
                       <Badge>{POSITION[m.analysis.position]}{m.analysis.counterOfferEur != null ? `: ${formatEur(m.analysis.counterOfferEur)}` : ""}</Badge>
                       <Badge tone={ADVICE[m.analysis.advice].tone}>{ADVICE[m.analysis.advice].label}</Badge>

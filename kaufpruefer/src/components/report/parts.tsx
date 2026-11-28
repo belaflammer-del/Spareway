@@ -50,7 +50,7 @@ export function SourceBadge({ claim }: { claim: Claim }) {
 
 export function SubScoreCard({ title, sub, delay = 0 }: { title: string; sub: SubScore; delay?: number }) {
   const tone = scoreTone(sub.score);
-  const bar = { good: "bg-good", warn: "bg-warn", bad: "bg-bad", neutral: "bg-border" }[tone];
+  const bar = { good: "bg-good", warn: "bg-warn", risk: "bg-risk", bad: "bg-bad", neutral: "bg-border" }[tone];
   return (
     <div className="rounded-2xl border border-border bg-surface p-4">
       <div className="flex items-baseline justify-between gap-2">

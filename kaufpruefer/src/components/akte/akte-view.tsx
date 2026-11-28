@@ -104,7 +104,7 @@ export function AkteView({ vm }: { vm: AkteViewModel }) {
 
   return (
     <div className="mt-6 space-y-3">
-      <h2 className="text-sm font-semibold text-muted">Deine Kaufakte</h2>
+      <h2 className="t-section">Deine Kaufakte</h2>
 
       {changed && (
         <div className={cn("rounded-2xl border p-4", vm.recommendation.current === "elevated_risk" ? "border-bad/40 bg-bad-soft/40" : "border-warn/40 bg-warn-soft/40")}>
@@ -115,13 +115,15 @@ export function AkteView({ vm }: { vm: AkteViewModel }) {
       )}
 
       {/* Nächster sinnvoller Schritt */}
-      <div className="flex items-center gap-3 rounded-2xl border border-accent/50 bg-accent-soft/40 p-4">
-        <ArrowRight className="size-5 shrink-0 text-accent" />
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">{step.title}</p>
-          <p className="text-sm text-muted">{step.text}</p>
+      <div className="relative flex flex-wrap items-center gap-3 overflow-hidden rounded-2xl border border-border-strong bg-surface p-4">
+        <span aria-hidden className="absolute inset-y-3 left-0 w-0.5 rounded-full bg-accent" />
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border-strong text-accent"><ArrowRight className="size-[18px]" /></span>
+        <div className="min-w-[10rem] flex-1">
+          <p className="t-label">Nächster Schritt</p>
+          <p className="mt-0.5 font-semibold">{step.title}</p>
+          <p className="text-[13px] text-muted">{step.text}</p>
         </div>
-        {stepAction[step.id]}
+        <div className="shrink-0">{stepAction[step.id]}</div>
       </div>
 
       {vm.activeJobs.length > 0 && (
