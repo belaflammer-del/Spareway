@@ -28,7 +28,7 @@ export interface ModuleRecord<T = unknown> {
 }
 
 // ── Hintergrundjobs ─────────────────────────────────────────
-export type JobType = "chat_check" | "watch_check" | "video_frames" | "image_match";
+export type JobType = "chat_check" | "watch_check" | "video_frames" | "image_match" | "finder_run";
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
 export interface JobRecord {
@@ -87,7 +87,7 @@ export interface WatchRecord {
 export interface NotificationRecord {
   id: string;
   userId: string;
-  kind: "price_change" | "listing_change" | "listing_unavailable" | "job_done" | "info";
+  kind: "price_change" | "listing_change" | "listing_unavailable" | "job_done" | "info" | "finder_match";
   title: string;
   body: string;
   link?: string;

@@ -18,6 +18,7 @@ import type { QuickCheckResult } from "@/lib/pipeline/quick";
 import { cn } from "@/lib/utils";
 import { uploadVideoWithProgress } from "@/lib/client/video";
 import { haptic } from "@/lib/client/haptics";
+import { ModeSwitch } from "@/components/finder/mode-switch";
 import { AnalysisProgress } from "./analysis-progress";
 
 type Mode = "link" | "screenshots" | "text";
@@ -300,6 +301,7 @@ export function CheckFlow(props: CheckFlowProps) {
           {props.compareNext ? "Angebot 1 von 2 – danach prüfen wir das zweite Inserat." : "Zweites Angebot – danach siehst du den Vergleich."}
         </div>
       )}
+      {step === "input" && !props.compareWith && !props.compareNext && <ModeSwitch active="check" />}
       <Stepper step={step} />
       <AnimatePresence mode="wait">
         {step === "input" && (

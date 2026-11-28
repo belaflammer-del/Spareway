@@ -426,6 +426,20 @@ export const VehicleHistorySchema = z.object({
   entries: z.array(z.object({ date: z.string(), event: z.string(), mileageKm: z.number().optional() })).default([]),
 });
 
+/** Produkterkennung & Wissensdatenbank-Zuordnung (V5) */
+export const ProductIdentityInfoSchema = z.object({
+  label: z.string(),
+  confidence: z.enum(["exact", "probable", "partial", "unknown"]),
+  productMatch: z.enum(["exact", "inferred", "ambiguous", "none"]),
+  variantMatch: z.enum(["exact", "inferred", "ambiguous", "none"]),
+  productName: z.string().optional(),
+  variantName: z.string().optional(),
+  knowledgeEntries: z.number().int(),
+  notes: z.array(z.string()),
+  questions: z.array(z.string()),
+});
+export type ProductIdentityInfo = z.infer<typeof ProductIdentityInfoSchema>;
+
 export const AnalysisReportSchema = z.object({
   id: z.string(),
   version: z.literal(1),
@@ -447,6 +461,7 @@ export const AnalysisReportSchema = z.object({
   checklist: ChecklistSchema,
   sellerMessage: z.string().optional(),
   negotiation: NegotiationSchema,
+  productIdentity: ProductIdentityInfoSchema.optional(),
   vehicleHistory: VehicleHistorySchema.optional(),
   score: DealScoreSchema,
   dataQuality: DataQualitySchema,

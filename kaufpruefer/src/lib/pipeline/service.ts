@@ -1,4 +1,6 @@
 import "server-only";
+import { featureOn } from "../config/features";
+import { knowledgeForPipeline, proposeFromAnalysis } from "../knowledge/service";
 import { safeErr } from "../ai/errors";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
@@ -159,8 +161,11 @@ export async function startFullAnalysis(userId: string, req: z.infer<typeof Anal
             ? { method: req.seller.method, imageRefs: req.seller.imageIds, pastedText: req.seller.pastedText, platformTotalClaimed: req.seller.platformTotalClaimed }
             : undefined,
         },
-        { ai, aiFast, loadImage: (ref) => toDataUrl(ref, [userId]), marketProviders },
+        { ai, aiFast, loadImage: (ref) => toDataUrl(ref, [userId]), marketProviders, knowledgeLookup: (await featureOn("knowledge")) ? knowledgeForPipeline : undefined },
       );
+      // Wissenserweiterung: KI-Hinweise als ungeprüfte Vorschläge speichern (blockiert nichts)
+      if (await featureOn("knowledgeProposals"))
+        void proposeFromAnalysis(report.listing, report.product.weaknesses, `analysis:${id}`).catch((e) => console.warn("[knowledge] Vorschläge:", safeErr(e)));
       const total = meter.total;
       await store.updateAnalysis(id, {
         status: "completed",

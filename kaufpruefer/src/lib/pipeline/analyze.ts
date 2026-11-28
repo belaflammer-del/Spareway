@@ -24,6 +24,7 @@ import {
   type RiskFinding,
   type SellerAnalysis,
   type StepLog,
+  type ProductIdentityInfo,
   type Weakness,
 } from "../domain/schemas";
 import { detectMissingInfo } from "../engine/missing-info";
@@ -56,6 +57,8 @@ export interface PipelineDeps {
   loadImage: (ref: string) => Promise<string>; // → data URL
   marketProviders: MarketDataProvider[];
   knowledge?: KnowledgeEntry[];
+  /** DEAL-NIVO-Wissensdatenbank (V5) – ersetzt die statische Liste, falls gesetzt */
+  knowledgeLookup?: (listing: Listing) => Promise<{ entries: KnowledgeEntry[]; checks: string[]; info: ProductIdentityInfo }>;
   now?: () => Date;
 }
 
@@ -124,7 +127,17 @@ export async function runAnalysisPipeline(input: PipelineInput, deps: PipelineDe
   const market = (await step(log, "market", "Marktwert berechnen", () => valuate(listing, comparables)))!;
 
   // ── Schwachstellen (geprüfte Wissensdatenbank) ───────────
-  const kb = retrieveKnowledge(listing, deps.knowledge ?? KNOWLEDGE_BASE);
+  let identityInfo: ProductIdentityInfo | undefined;
+  let kbChecks: string[] = [];
+  let kb: KnowledgeEntry[] = retrieveKnowledge(listing, deps.knowledge ?? KNOWLEDGE_BASE);
+  if (deps.knowledgeLookup) {
+    const looked = await step(log, "knowledge", "Wissensdatenbank abfragen", () => deps.knowledgeLookup!(listing), { optional: true });
+    if (looked) {
+      kb = [...kb, ...looked.entries];
+      kbChecks = looked.checks;
+      identityInfo = looked.info;
+    }
+  }
   const at = nowIso();
   const kbWeaknesses: Weakness[] = kb.map((k) => ({
     id: k.id,
@@ -242,8 +255,8 @@ export async function runAnalysisPipeline(input: PipelineInput, deps: PipelineDe
 
   const missingQuestions = missingInfo.filter((m) => m.importance !== "helpful").map((m) => m.question);
   const checklist: Checklist = {
-    questionsForSeller: dedupeStrings([...missingQuestions, ...(checklistAdd?.questionsForSeller ?? []), ...checklist0.questionsForSeller], 10),
-    inspection: dedupeStrings([...(checklistAdd?.inspection ?? []), ...checklist0.inspection, ...product.weaknesses.map((w) => w.checkAdvice).filter((x): x is string => !!x)], 12),
+    questionsForSeller: dedupeStrings([...missingQuestions, ...(identityInfo?.questions ?? []), ...(checklistAdd?.questionsForSeller ?? []), ...checklist0.questionsForSeller], 10),
+    inspection: dedupeStrings([...kbChecks, ...(checklistAdd?.inspection ?? []), ...checklist0.inspection, ...product.weaknesses.map((w) => w.checkAdvice).filter((x): x is string => !!x)], 12),
     documents: dedupeStrings([...checklist0.documents, ...(checklistAdd?.documents ?? [])], 8),
     expensiveDamages: dedupeStrings([...(checklistAdd?.expensiveDamages ?? []), ...checklist0.expensiveDamages], 8),
   };
@@ -309,6 +322,7 @@ export async function runAnalysisPipeline(input: PipelineInput, deps: PipelineDe
     checklist,
     sellerMessage,
     negotiation,
+    productIdentity: identityInfo,
     vehicleHistory:
       listing.category === "vehicle"
         ? { status: "unavailable", provider: "–", note: "Fahrzeughistorien sind eine separate Zusatzleistung und derzeit nicht angebunden.", entries: [] }

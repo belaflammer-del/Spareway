@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PricingForm } from "@/components/dashboard/pricing-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,9 @@ export default async function AdminPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Administration</h1>
         <p className="mt-1 text-sm text-muted">Aggregierte Kennzahlen ohne personenbezogene Details. Datenbank: {store.kind === "supabase" ? "Supabase" : "lokal"}.</p>
       </div>
+      <Link href="/admin/wissen" className="flex items-center justify-between rounded-2xl border border-accent/50 bg-accent-soft/40 p-4 text-sm font-semibold">
+        Wissensdatenbank, Deal Finder, Verhandlung & Community verwalten <span aria-hidden>→</span>
+      </Link>
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Nutzer" value={String(s.users)} sub={`+${s.usersLast7d} in 7 Tagen`} />

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/config/env";
+import { scheduleDueSearches } from "@/lib/finder/service";
 import { runJobsOnce } from "@/lib/jobs/queue";
 import { getStore } from "@/lib/store";
 import { nowIso } from "@/lib/utils";
@@ -20,8 +21,9 @@ export async function GET(req: Request) {
   const store = getStore();
   const lifecycle = await processWatchLifecycle();
   const scheduled = await scheduleDueWatches();
+  const finder = await scheduleDueSearches();
   const { processed } = await runJobsOnce({ maxJobs: 25 });
   const now = nowIso();
   const [modules, hashes] = await Promise.all([store.deleteExpiredModules(now), store.deleteExpiredImageHashes(now)]);
-  return Response.json({ lifecycle, scheduled, processed, deleted: { modules, imageHashes: hashes } });
+  return Response.json({ lifecycle, scheduled, finder, processed, deleted: { modules, imageHashes: hashes } });
 }

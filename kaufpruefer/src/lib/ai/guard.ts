@@ -49,7 +49,7 @@ export class AiLimitError extends Error {
 
 export interface GuardContext {
   userId?: string;
-  scope: "extract" | "analysis" | "seller" | "video" | "chat" | "chat_check" | "inspection" | "watch";
+  scope: "extract" | "analysis" | "seller" | "video" | "chat" | "chat_check" | "inspection" | "watch" | "finder" | "negotiation";
 }
 
 /** Prüft globale bzw. nutzerbezogene Budgets (ohne Aufruf-Kontext). */

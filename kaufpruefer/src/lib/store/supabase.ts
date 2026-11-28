@@ -1,4 +1,5 @@
 import "server-only";
+import { safeSearchTerm, toCamel, toSnake, type Scalar, type TableName, type TableQuery } from "./table-types";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import {
   WalletError,
@@ -149,6 +150,65 @@ export class SupabaseStore implements DataStore {
   readonly db: SupabaseClient;
   constructor(url: string, serviceRoleKey: string) {
     this.db = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  }
+
+  // ── Generische Tabellen (V5) ─────────────────────────────
+  private static toRow(o: Record<string, unknown>): Row {
+    return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).map(([k, v]) => [toSnake(k), v]));
+  }
+  private static fromRow<T>(r: Row): T {
+    return Object.fromEntries(Object.entries(r).filter(([k, v]) => v !== null && k !== "fts").map(([k, v]) => [toCamel(k), v])) as T;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private applyFilters(qb: any, q: TableQuery = {}) {
+    for (const [k, v] of Object.entries(q.eq ?? {})) qb = v === null ? qb.is(toSnake(k), null) : qb.eq(toSnake(k), v);
+    for (const [k, v] of Object.entries(q.in ?? {})) qb = qb.in(toSnake(k), v);
+    for (const [k, v] of Object.entries(q.contains ?? {})) qb = qb.contains(toSnake(k), [v]);
+    for (const [k, v] of Object.entries(q.gte ?? {})) qb = qb.gte(toSnake(k), v);
+    for (const [k, v] of Object.entries(q.lte ?? {})) qb = qb.lte(toSnake(k), v);
+    if (q.search) {
+      const term = safeSearchTerm(q.search.q).replace(/[.,()]/g, " ").trim();
+      if (term) {
+        // Jedes Wort muss in mindestens einem Feld vorkommen
+        for (const word of term.split(" ").slice(0, 5)) {
+          qb = qb.or(q.search.fields.map((f) => `${toSnake(f)}.ilike.*${word}*`).join(","));
+        }
+      }
+    }
+    return qb;
+  }
+  async tInsert<T extends { id: string }>(t: TableName, row: T) {
+    const r = check(await this.db.from(t).insert(SupabaseStore.toRow(row)).select("*").single()) as Row;
+    return SupabaseStore.fromRow<T>(r);
+  }
+  async tUpdate<T extends { id: string }>(t: TableName, id: string, patch: Partial<T>, guard?: Record<string, Scalar>) {
+    const set = Object.fromEntries(Object.entries(patch as Record<string, unknown>).map(([k, v]) => [toSnake(k), v === undefined ? null : v]));
+    let qb = this.db.from(t).update(set).eq("id", id);
+    qb = this.applyFilters(qb, { eq: guard });
+    const rows = check(await qb.select("*")) as Row[];
+    return rows[0] ? SupabaseStore.fromRow<T>(rows[0]) : null;
+  }
+  async tGet<T extends { id: string }>(t: TableName, id: string) {
+    const rows = check(await this.db.from(t).select("*").eq("id", id).limit(1)) as Row[];
+    return rows[0] ? SupabaseStore.fromRow<T>(rows[0]) : null;
+  }
+  async tList<T>(t: TableName, q: TableQuery = {}) {
+    let qb = this.applyFilters(this.db.from(t).select("*"), q);
+    if (q.order) qb = qb.order(toSnake(q.order.field), { ascending: q.order.asc ?? true, nullsFirst: false });
+    const off = q.offset ?? 0;
+    if (q.limit != null) qb = qb.range(off, off + q.limit - 1);
+    const rows = check(await qb) as Row[];
+    return rows.map((r) => SupabaseStore.fromRow<T>(r));
+  }
+  async tCount(t: TableName, q: TableQuery = {}) {
+    const res = await this.applyFilters(this.db.from(t).select("id", { count: "exact", head: true }), q);
+    if (res.error) throw new Error(`Datenbankfehler: ${res.error.message}`);
+    return res.count ?? 0;
+  }
+  async tDelete(t: TableName, eq: Record<string, Scalar>) {
+    if (!Object.keys(eq).length) throw new Error("tDelete ohne Bedingung");
+    const rows = check(await this.applyFilters(this.db.from(t).delete(), { eq }).select("id")) as Row[];
+    return rows.length;
   }
 
   async getUser(id: string): Promise<UserRecord | null> {

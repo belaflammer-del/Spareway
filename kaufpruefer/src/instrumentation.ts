@@ -13,6 +13,7 @@ export async function register() {
       const [{ scheduleDueWatches, processWatchLifecycle }, { getStore }] = await Promise.all([import("./lib/watch/service"), import("./lib/store")]);
       await processWatchLifecycle();
       await scheduleDueWatches();
+      await (await import("./lib/finder/service")).scheduleDueSearches();
       const now = new Date().toISOString();
       await getStore().deleteExpiredModules(now);
       await getStore().deleteExpiredImageHashes(now);

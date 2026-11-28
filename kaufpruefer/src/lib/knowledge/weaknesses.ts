@@ -30,7 +30,7 @@ export interface KnowledgeEntry {
   severity: "low" | "medium" | "high";
   checkAdvice?: string;
   repairCostHint?: string;
-  sourceUrl: string;
+  sourceUrl?: string;
   sourceLabel: string;
   reviewedAt: string;
   verified: boolean;

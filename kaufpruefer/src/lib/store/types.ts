@@ -1,5 +1,6 @@
 import type { AnalysisReport, Category, Platform } from "../domain/schemas";
 import type { AkteStore } from "./akte-types";
+import type { TableStore } from "./table-types";
 import type { CostTableEntry } from "../costs/table";
 
 export type * from "./akte-types";
@@ -151,6 +152,21 @@ export interface AppConfig {
   guardian?: { enabled?: boolean; priceCents?: number; chatChecks?: number };
   /** Kategorie-Status: live = kostenpflichtiger Komplettcheck, beta = nur Schnellcheck */
   categories?: Record<string, "live" | "beta" | "off">;
+  /** V5: Feature-Flags (Standard siehe lib/config/features.ts) */
+  features?: Partial<Record<"knowledge" | "knowledgeProposals" | "finder" | "negotiation" | "community", boolean>>;
+  /** V5: Grenzen für Deal Finder, Verhandlung und Community */
+  v5?: {
+    finderSearchesPerDay?: number;
+    finderAiParsesPerDay?: number;
+    finderSavedSearchesPerUser?: number;
+    finderRunIntervalHours?: number;
+    negotiationDrafts?: number;
+    negotiationReplies?: number;
+    negotiationUploads?: number;
+    negotiationAiCalls?: number;
+    negotiationMaxUsd?: number;
+    communityMinReports?: number;
+  };
 }
 
 export interface AdminStats {
@@ -188,7 +204,7 @@ export class WalletError extends Error {
   }
 }
 
-export interface DataStore extends AkteStore {
+export interface DataStore extends AkteStore, TableStore {
   kind: "local" | "supabase";
 
   // Benutzer

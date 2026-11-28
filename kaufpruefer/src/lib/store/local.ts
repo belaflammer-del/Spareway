@@ -4,6 +4,7 @@
  * Alle Schreibvorgänge laufen über eine prozessweite Warteschlange (Mutex),
  * Wallet-Buchungen sind dadurch atomar und idempotent.
  */
+import { applyQuery, matchesQuery, type Scalar, type TableName, type TableQuery } from "./table-types";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { newId, nowIso } from "../utils";
@@ -64,6 +65,8 @@ interface DB {
   pushSubs: PushSubscriptionRecord[];
   imageHashes: ImageHashRecord[];
   shareInbox: ShareInboxRecord[];
+  /** Generische V5-Tabellen */
+  tables: Record<string, Record<string, unknown>[]>;
 }
 
 const empty = (): DB => ({
@@ -85,6 +88,7 @@ const empty = (): DB => ({
   pushSubs: [],
   imageHashes: [],
   shareInbox: [],
+  tables: {},
 });
 
 export class LocalStore implements DataStore {
@@ -125,6 +129,49 @@ export class LocalStore implements DataStore {
   }
   private read<T>(fn: (db: DB) => T): Promise<T> {
     return this.tx(fn, false);
+  }
+
+  // ── Generische Tabellen (V5) ─────────────────────────────
+  private rows(db: DB, t: TableName) {
+    db.tables ??= {};
+    return (db.tables[t] ??= []);
+  }
+  tInsert<T extends { id: string }>(t: TableName, row: T) {
+    return this.tx((db) => {
+      const rows = this.rows(db, t);
+      if (rows.some((r) => r.id === row.id)) throw new Error(`Doppelte ID in ${t}`);
+      rows.push(structuredClone(row) as unknown as Record<string, unknown>);
+      return row;
+    });
+  }
+  tUpdate<T extends { id: string }>(t: TableName, id: string, patch: Partial<T>, guard?: Record<string, Scalar>) {
+    return this.tx((db) => {
+      const r = this.rows(db, t).find((x) => x.id === id && matchesQuery(x, { eq: guard }));
+      if (!r) return null;
+      Object.assign(r, structuredClone(patch));
+      return structuredClone(r) as unknown as T;
+    });
+  }
+  tGet<T extends { id: string }>(t: TableName, id: string) {
+    return this.read((db) => {
+      const r = this.rows(db, t).find((x) => x.id === id);
+      return r ? (structuredClone(r) as unknown as T) : null;
+    });
+  }
+  tList<T>(t: TableName, q?: TableQuery) {
+    return this.read((db) => structuredClone(applyQuery(this.rows(db, t), q)) as unknown as T[]);
+  }
+  tCount(t: TableName, q?: TableQuery) {
+    return this.read((db) => applyQuery(this.rows(db, t), { ...q, limit: undefined, offset: undefined }).length);
+  }
+  tDelete(t: TableName, eq: Record<string, Scalar>) {
+    return this.tx((db) => {
+      const rows = this.rows(db, t);
+      const keep = rows.filter((r) => !matchesQuery(r, { eq }));
+      const n = rows.length - keep.length;
+      db.tables[t] = keep;
+      return n;
+    });
   }
 
   // ── Sitzungen (nur Lokalmodus) ───────────────────────────
